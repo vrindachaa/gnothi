@@ -39,12 +39,13 @@ def _load_plugin_module(module_name: str) -> types.ModuleType:
 
 
 class LoaderDiscovery(unittest.TestCase):
-    def test_register_wires_all_three_tools_and_the_skill(self):
+    def test_register_wires_all_four_tools_and_the_skill(self):
         module = _load_plugin_module("gnothi_loader_discovery_test")
         ctx = FakeCtx()
         module.register(ctx)
 
-        self.assertEqual(set(ctx.tools.keys()), {"verify_claim", "evaluate_difference", "qualify_conclusion"})
+        self.assertEqual(set(ctx.tools.keys()),
+                         {"verify_claim", "evaluate_difference", "qualify_conclusion", "verify_citation"})
         for name, entry in ctx.tools.items():
             self.assertEqual(entry["toolset"], "gnothi")
             self.assertTrue(callable(entry["handler"]))

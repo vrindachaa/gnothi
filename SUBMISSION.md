@@ -13,7 +13,7 @@ Source: `vrindachaa/gnothi-dev` PR #2, `lux` commit
 
 ## Verified on this trimmed tree
 
-- `python -B -m unittest discover -s tests -v`: 115 tests passed.
+- `python -B -m unittest discover -s tests -v`: 133 tests passed.
 - `python -m compileall -q .`: passed.
 - `git diff --check`: passed before committing.
 - Unit coverage includes package-loader registration and the public-handler

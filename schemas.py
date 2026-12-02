@@ -104,3 +104,39 @@ QUALIFY_CONCLUSION = {
         "additionalProperties": False,
     },
 }
+
+VERIFY_CITATION = {
+    "name": "verify_citation",
+    "description": (
+        "Check whether a claim's CITATION is real: does the cited source exist in the supplied "
+        "corpus, and does it actually contain the value the claim attributes to it? Use this "
+        "whenever an answer cites a specific source (a notebook cell, section, page, table, or "
+        "evidence id) — especially LLM-written text, which can state a correct number while citing "
+        "a source that does not exist or does not say it. Verdicts: 'supported' (the cited source "
+        "exists and contains the value), 'fabricated_citation' (the cited source is absent from the "
+        "corpus), 'misattributed' (the source exists but lacks the value), and 'unverifiable' (no "
+        "corpus, or no checkable value). A fabricated or misattributed citation is a PROVENANCE "
+        "failure and does NOT by itself mean the claim is false; conversely, a value present in the "
+        "cited text is lexical support, not semantic proof, and the text is not authenticated."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "claim": {"type": "string", "description": "The asserted statement; the numbers inside "
+                      "it are the default values to locate in the cited source."},
+            "cited_location": {"type": "string", "description": "The source identifier the claim "
+                               "points to, e.g. 'cell 42', 'E3', 'Table 2', 'p. 7'. Matched (case- "
+                               "and whitespace-insensitive) against a corpus id."},
+            "corpus": {"description": "The evidence universe to check against: a mapping {id: text} "
+                       "or a list of {id, text} objects. Presence is matched lexically/numerically; "
+                       "the text is not authenticated."},
+            "claimed_values": {"type": "array", "items": {}, "description": "Optional explicit "
+                               "values or tokens that must appear in the cited source; overrides the "
+                               "numbers parsed from the claim."},
+            "tolerance": {"type": "number", "minimum": 0, "description": "Absolute tolerance for "
+                          "numeric presence matching (default 1e-9)."},
+        },
+        "required": ["claim", "cited_location", "corpus"],
+        "additionalProperties": False,
+    },
+}

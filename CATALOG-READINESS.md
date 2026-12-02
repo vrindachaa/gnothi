@@ -20,8 +20,8 @@ reports plugin-host isolation. This warning is not silently waived.
 | 2 Exact SHA pin | Pending: publish approved destination and use the full final 40-character commit in its catalog entry, never a branch or short hash. |
 | 3 No self-updating code | Runtime source has no updater, source download/replacement, or remote executable loading. Only remote call is optional advisory JSON in `jev.py`. |
 | 4 SHA bumps via new PR | Future operational requirement; subsequent releases require separately reviewed catalog pin changes. |
-| 5 Owner/contributor submission | Source repository is `vrindachaa/gnothi-dev`; user authorized this preparation. Actual catalog PR must be submitted by owner/major contributor or maintainer. |
-| 6 Declared capabilities | Manifest lists three tools and two optional hooks; isolated validator passes with conditional-hook warning above. No catalog `capabilities` block exists yet. Optional `OPENROUTER_API_KEY` is declared as a non-required `config_schema` secret, resolved through Hermes; it does not gate loading the offline tools. |
+| 5 Owner/contributor submission | Source repository is `vrindachaa/gnothi`; user authorized this preparation. Actual catalog PR must be submitted by owner/major contributor or maintainer. |
+| 6 Declared capabilities | Manifest lists four tools and two optional hooks; isolated validator passes with conditional-hook warning above. No catalog `capabilities` block exists yet. Optional `OPENROUTER_API_KEY` is declared as a non-required `config_schema` secret, resolved through Hermes; it does not gate loading the offline tools. |
 | 7 Install scanner | Actual `--install-deps` validation reports security scan safe. Revalidate the exact published pin in catalog CI. |
 | 8 Desktop SDK only | Not applicable: no desktop plugin, renderer script, or UI payload in this package. |
 | 9 No core override | Validator passes; `__init__.py` registers tools, hooks, and a skill through context APIs. No runtime core rebinding. |

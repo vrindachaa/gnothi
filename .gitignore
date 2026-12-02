@@ -1,3 +1,13 @@
 __pycache__/
 *.py[cod]
 .venv/
+
+# Local-only vault records and development archive. These sit beside the repo
+# on disk but are deliberately not published: PROJECT.md carries spend and
+# session logs, archive/ holds the competition history and the pre-retirement
+# writeup, and evals/ is the adversarial fixture set (being promoted to a
+# shared vault location rather than shipped inside this package).
+PROJECT.md
+DECISIONS.md
+archive/
+evals/

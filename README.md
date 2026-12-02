@@ -4,16 +4,20 @@
 test its own quantitative claims against evidence and recognize when a
 conclusion goes beyond what the data supports.
 
-Three on-demand tools, one engine:
+Four on-demand tools, one engine:
 
 - **`verify_claim`** — is this claim consistent with the evidence? → `true` / `false` / `unverifiable`
 - **`evaluate_difference`** — is this difference statistically supported? → `supported` / `inconclusive` / `not_supported`
 - **`qualify_conclusion`** — what may I actually conclude? → the conclusion + its epistemic status
+- **`verify_citation`** — does the cited source exist and say it? → `supported` / `fabricated_citation` / `misattributed` / `unverifiable`
 
 The core distinction LLMs blur, that gnothi does not:
 
 - **`unverifiable` ≠ `false`.** No evidence to recompute from is not the same
   as "wrong".
+- **A fabricated citation ≠ a false claim.** A value can be correct and still
+  cite a source that does not exist or does not contain it — a provenance
+  failure, which `verify_citation` names without calling the value false.
 - **`inconclusive` ≠ `not_supported`.** A non-significant result means "this
   data doesn't establish it", not "there is no effect".
 
@@ -41,7 +45,7 @@ hermes plugins enable gnothi
 No Python dependencies beyond the standard library; `--install-deps` is a
 no-op here by design (nothing to install).
 
-## The three tools
+## The four tools
 
 ### `verify_claim(claim, metric, evidence, calculation?, tolerance?)`
 
@@ -86,6 +90,23 @@ conclusion `overclaim`s beyond that.
 ```json
 {"supported_conclusion": "B scored higher, but this does not establish that B is better",
  "epistemic_status": "inconclusive", "overclaim": true, "explanation": "..."}
+```
+
+### `verify_citation(claim, cited_location, corpus, claimed_values?, tolerance?)`
+
+Checks a claim's *provenance*, not its truth: does the `cited_location` exist in
+the `corpus` (a `{id: text}` mapping or a list of `{id, text}` objects), and
+does that source actually contain the value the claim attributes to it? Returns
+`supported`, `fabricated_citation` (cited id absent), `misattributed` (source
+exists, value not in it), or `unverifiable` (no corpus, or no checkable value).
+`values_located_elsewhere` shows where a value actually appears, so a correct
+number cited to a phantom source reads as a fabricated citation — not a false
+claim. Matching is lexical/numeric presence, not semantic entailment, and the
+corpus text is not authenticated.
+
+```json
+{"verdict": "fabricated_citation", "cited_location": "cell 1069", "location_exists": false,
+ "values_located_elsewhere": {"0.998": ["cell 42"]}, "explanation": "..."}
 ```
 
 ## Statistical methods (pure Python, no numpy/scipy)

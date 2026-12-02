@@ -570,3 +570,176 @@ def qualify_conclusion_core(
         "explanation": "qualify_conclusion was called without evidence or a prior verify_claim/"
                        "evaluate_difference result to check the conclusion against.",
     }
+
+
+# --------------------------------------------------------------------------
+# verify_citation
+#
+# verify_claim asks "is the number right?". verify_citation asks the separate
+# question "does the source the claim points to actually exist and say it?".
+# An LLM can state a correct value and cite a source that does not exist (a
+# fabricated citation) or one that does not contain it (a misattribution). That
+# is a PROVENANCE failure, distinct from the claim being false — the same way
+# gnothi keeps `unverifiable` separate from `false`.
+# --------------------------------------------------------------------------
+
+_NUMBER_RE = re.compile(r'[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?%?', re.IGNORECASE)
+
+
+def _normalize_id(value: Any) -> str:
+    return re.sub(r'\s+', ' ', str(value).strip().lower())
+
+
+def _numbers_in(text: str) -> List[float]:
+    out: List[float] = []
+    for tok in _NUMBER_RE.findall(text or ""):
+        try:
+            out.append(float(tok.rstrip('%')))
+        except ValueError:  # pragma: no cover - regex only yields parseable tokens
+            continue
+    return out
+
+
+def _index_corpus(corpus: Any) -> Dict[str, str]:
+    """Accept {id: text} or [{id, text, provenance?}, ...]; return id -> text.
+
+    Ids are normalized (trimmed, lowercased, internal whitespace collapsed) so a
+    citation like 'Cell 42' matches a corpus id 'cell 42'. Duplicate ids are a
+    malformed corpus (provenance would be ambiguous) and raise ValueError.
+    """
+    if isinstance(corpus, dict):
+        pairs = list(corpus.items())
+    elif isinstance(corpus, list):
+        pairs = []
+        for item in corpus:
+            if not isinstance(item, dict) or "id" not in item:
+                raise ValueError("Each corpus entry must be an object with an 'id' and 'text'.")
+            pairs.append((item.get("id"), item.get("text", "")))
+    else:
+        raise ValueError("corpus must be a mapping {id: text} or a list of {id, text} objects.")
+    index: Dict[str, str] = {}
+    for cid, text in pairs:
+        key = _normalize_id(cid)
+        if not key:
+            raise ValueError("corpus entry ids must be non-empty.")
+        if not isinstance(text, str):
+            raise ValueError(f"corpus text for id {cid!r} must be a string.")
+        if key in index:
+            raise ValueError(f"Duplicate corpus id {cid!r}; provenance would be ambiguous.")
+        index[key] = text
+    return index
+
+
+def _value_present(value: Any, text: str, tolerance: float) -> bool:
+    """Lexical/numeric presence of a value in text — never semantic entailment."""
+    body = text or ""
+    if isinstance(value, bool):
+        raise ValueError("claimed_values must be numbers or strings, not booleans.")
+    if isinstance(value, (int, float)):
+        return any(abs(n - float(value)) <= tolerance for n in _numbers_in(body))
+    token = str(value).strip()
+    if not token:
+        return False
+    if _NUMBER_RE.fullmatch(token):
+        try:
+            num = float(token.rstrip('%'))
+        except ValueError:
+            num = None
+        if num is not None and any(abs(n - num) <= tolerance for n in _numbers_in(body)):
+            return True
+    return token.lower() in body.lower()
+
+
+def verify_citation_core(
+    claim: str, cited_location: Any, corpus: Any,
+    claimed_values: Any = None, tolerance: Optional[float] = None,
+) -> Dict[str, Any]:
+    if not isinstance(claim, str) or not claim.strip():
+        raise ValueError("claim must be a non-empty string.")
+    if not isinstance(cited_location, str) or not cited_location.strip():
+        raise ValueError("cited_location must be a non-empty string identifying the cited source.")
+    tolerance = 1e-9 if tolerance is None else _finite(tolerance)
+    if tolerance < 0:
+        raise ValueError("tolerance must be non-negative.")
+
+    if claimed_values is not None:
+        if not isinstance(claimed_values, list) or not claimed_values:
+            raise ValueError("claimed_values, if given, must be a non-empty list of numbers or strings.")
+        values: List[Any] = claimed_values
+    else:
+        values = _numbers_in(claim)  # default: the numbers stated in the claim
+
+    index = _index_corpus(corpus)
+    key = _normalize_id(cited_location)
+
+    if not index:
+        return {
+            "verdict": "unverifiable", "cited_location": cited_location, "location_exists": False,
+            "claimed_values": values, "values_found_in_citation": [],
+            "values_missing_from_citation": values, "values_located_elsewhere": {},
+            "explanation": "No corpus was supplied to check the citation against; provenance is "
+                           "unverifiable — not fabricated. Provide the evidence universe as "
+                           "{id: text} or a list of {id, text} objects.",
+        }
+    if not values:
+        return {
+            "verdict": "unverifiable", "cited_location": cited_location,
+            "location_exists": key in index, "claimed_values": [],
+            "values_found_in_citation": [], "values_missing_from_citation": [],
+            "values_located_elsewhere": {},
+            "explanation": "No checkable value was found in the claim and none was supplied via "
+                           "claimed_values, so there is nothing to locate. Unverifiable, not false.",
+        }
+
+    located_elsewhere: Dict[str, List[str]] = {}
+    for v in values:
+        hits = [cid for cid, text in index.items() if _value_present(v, text, tolerance)]
+        if hits:
+            located_elsewhere[str(v)] = hits
+
+    if key not in index:
+        preview = sorted(index)[:12]
+        return {
+            "verdict": "fabricated_citation", "cited_location": cited_location, "location_exists": False,
+            "claimed_values": values, "values_found_in_citation": [],
+            "values_missing_from_citation": values, "values_located_elsewhere": located_elsewhere,
+            "explanation": (
+                f"The cited source '{cited_location}' does not exist in the supplied corpus "
+                f"(available ids: {preview}{'...' if len(index) > 12 else ''}). "
+                + (f"The claimed value(s) DO appear elsewhere ({located_elsewhere}): the number may "
+                   "be correct but the citation is fabricated — a right answer pointing at a source "
+                   "that is not there. "
+                   if located_elsewhere else
+                   "The claimed value(s) were not found anywhere in the corpus either. ")
+                + "A fabricated citation is a provenance failure, not proof the claim itself is false."
+            ),
+        }
+
+    text = index[key]
+    found = [v for v in values if _value_present(v, text, tolerance)]
+    missing = [v for v in values if v not in found]
+    if not missing:
+        return {
+            "verdict": "supported", "cited_location": cited_location, "location_exists": True,
+            "claimed_values": values, "values_found_in_citation": found,
+            "values_missing_from_citation": [], "values_located_elsewhere": located_elsewhere,
+            "explanation": (
+                f"Every cited value {found} is present in source '{cited_location}'. This is lexical/"
+                "numeric presence, not semantic entailment: the value appearing in the cited text "
+                "supports the citation, not necessarily the claim's full meaning, and the text is "
+                "not authenticated."
+            ),
+        }
+    elsewhere_for_missing = {str(v): located_elsewhere.get(str(v), []) for v in missing}
+    return {
+        "verdict": "misattributed", "cited_location": cited_location, "location_exists": True,
+        "claimed_values": values, "values_found_in_citation": found,
+        "values_missing_from_citation": missing, "values_located_elsewhere": located_elsewhere,
+        "explanation": (
+            f"Source '{cited_location}' exists but does not contain {missing}. "
+            + (f"Those value(s) actually appear in {elsewhere_for_missing}; the claim cites the wrong "
+               "location. " if any(elsewhere_for_missing.values()) else
+               "Those value(s) appear nowhere in the corpus. ")
+            + "Misattribution is a provenance failure; it does not by itself make the value false."
+        ),
+    }

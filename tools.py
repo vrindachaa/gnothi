@@ -60,3 +60,19 @@ def qualify_conclusion(args: Dict[str, Any], **_kwargs: Any) -> str:
     except Exception as exc:  # defensive: handlers never raise
         return _error_json(exc, supported_conclusion=None, epistemic_status="unverifiable",
                            overclaim=True)
+
+
+def verify_citation(args: Dict[str, Any], **_kwargs: Any) -> str:
+    try:
+        result = core.verify_citation_core(
+            claim=args.get("claim", ""),
+            cited_location=args.get("cited_location", ""),
+            corpus=args.get("corpus"),
+            claimed_values=args.get("claimed_values"),
+            tolerance=args.get("tolerance"),
+        )
+        return json.dumps(result, allow_nan=False)
+    except Exception as exc:  # defensive: handlers never raise
+        return _error_json(exc, verdict="unverifiable", cited_location=None,
+                           location_exists=None, values_found_in_citation=None,
+                           values_missing_from_citation=None, values_located_elsewhere=None)

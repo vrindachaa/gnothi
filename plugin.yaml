@@ -8,6 +8,7 @@ provides_tools:
   - verify_claim
   - evaluate_difference
   - qualify_conclusion
+  - verify_citation
 provides_hooks:
   - post_tool_call
   - transform_llm_output

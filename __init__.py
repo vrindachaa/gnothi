@@ -28,6 +28,8 @@ def register(ctx) -> None:
                       schema=schemas.EVALUATE_DIFFERENCE, handler=tools.evaluate_difference)
     ctx.register_tool(name="qualify_conclusion", toolset="gnothi",
                       schema=schemas.QUALIFY_CONCLUSION, handler=tools.qualify_conclusion)
+    ctx.register_tool(name="verify_citation", toolset="gnothi",
+                      schema=schemas.VERIFY_CITATION, handler=tools.verify_citation)
     get_config = getattr(ctx, "get_config", lambda key, default=None: default)
     if get_config("automatic_check", False) is True:
         from .auto_hook import DemoAudit

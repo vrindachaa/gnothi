@@ -1,6 +1,6 @@
 ---
 name: gnothi
-description: Use gnothi before asserting a number or a data-driven conclusion. Verifies claims, tests differences, qualifies conclusions.
+description: Use gnothi before asserting a number, a difference, a conclusion, or a cited source. Verifies claims, tests differences, qualifies conclusions, and checks citations.
 version: 0.1.0
 metadata:
   hermes:
@@ -9,7 +9,7 @@ metadata:
 
 # gnothi — "Hermes, checked."
 
-gnothi (γνῶθι — "know thyself") gives you three on-demand tools to test your
+gnothi (γνῶθι — "know thyself") gives you four on-demand tools to test your
 own quantitative claims against evidence before you assert them. The product
 is an epistemic distinction LLMs routinely blur:
 
@@ -19,6 +19,9 @@ is an epistemic distinction LLMs routinely blur:
   "this data doesn't establish it", not "there is no difference". Aggregate
   wins (20 vs 18) do not by themselves establish superiority — check the
   actual test.
+- **A fabricated citation is not a false claim.** A number can be correct and
+  still cite a source that doesn't exist or doesn't say it. Provenance is a
+  separate question from truth — and the one `verify_citation` answers.
 
 ## When to use each tool
 
@@ -27,6 +30,7 @@ is an epistemic distinction LLMs routinely blur:
 | You're about to state a specific number ("conversion rose to 4.2%", "errors dropped to 40") and you have the raw numbers it rests on | `verify_claim` |
 | You're about to say "A is better/worse/higher/different than B" from sample data | `evaluate_difference` |
 | You have a verify/evaluate result (or raw evidence) and are about to state a conclusion from it | `qualify_conclusion` |
+| You're about to cite a source for a value ("0.998, cell 42"; "p. 7"; "E3") and you have the source text to check it against | `verify_citation` |
 
 **Rule of thumb: before you assert a number, verify it. Before you assert a
 comparison, evaluate it. Before you state the conclusion, qualify it.**
@@ -90,6 +94,27 @@ Use the generated canonical statement; unknown phrasing is flagged for review.
 Do not treat a caller-supplied prior result as authenticated. A requested
 bonferroni/bh correction cannot be applied without the comparison family;
 this tool reports unadjusted p-values and says so.
+
+## verify_citation
+
+Checks the *provenance* of a claim, not its truth. Pass the `claim`, the
+`cited_location` it points at (e.g. `"cell 42"`, `"E3"`, `"p. 7"`), and a
+`corpus` — the evidence universe as `{id: text}` or a list of `{id, text}`
+objects. gnothi reports:
+
+- **`supported`** — the cited source exists and literally contains the value.
+- **`fabricated_citation`** — the cited id is absent from the corpus. If the
+  value appears under a different id, `values_located_elsewhere` shows where:
+  the number may be right, but *this* citation is invented.
+- **`misattributed`** — the cited source exists but does not contain the value.
+- **`unverifiable`** — no corpus, or the claim states no checkable value.
+
+By default the numbers in `claim` are the values to locate; pass
+`claimed_values` to check specific numbers or string tokens. Matching is
+lexical/numeric presence, **not** semantic entailment — a value appearing in
+the cited text supports the citation, not necessarily the claim's full meaning,
+and the corpus text is not authenticated. A fabricated or misattributed
+citation is a provenance failure; it does not by itself make the value false.
 
 ## Worked example (the whole point of gnothi)
 
